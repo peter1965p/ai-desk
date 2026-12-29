@@ -31,6 +31,7 @@ MODELLE = Path(__file__).resolve().parent.parent / "modelle"
 MODELL = MODELLE / "vosk-de"
 RATE = 16000
 SEKUNDE = RATE * 2  # Bytes
+PAUSE = 1.2  # Sekunden Ruhe nach Vosk, bis ein Satz als fertig gilt (Denkpausen)
 STICHWORTE = "Krebsi VD-Net Netz nach vorne Mail Dateien Writer Terminal Browser Rechner Diktat"
 
 
@@ -88,6 +89,26 @@ class Genau:
             return ""
 
 
+class Sammler:
+    """Fügt Vosks Bruchstücke zusammen, bis wirklich Ruhe ist."""
+
+    def __init__(self):
+        self.stuecke, self.ruhe = [], 0
+
+    def dazu(self, fertig: str, laufend: str, laenge: int) -> str:
+        """Je Tonstück aufrufen. Liefert den ganzen Satz, sobald er zu Ende ist."""
+        if fertig:
+            self.stuecke.append(fertig)
+        if fertig or laufend:
+            self.ruhe = 0
+            return ""
+        self.ruhe += laenge
+        if not self.stuecke or self.ruhe < SEKUNDE * PAUSE:
+            return ""
+        satz, self.stuecke = " ".join(self.stuecke), []
+        return satz
+
+
 class Ohr(QThread):
     satz = Signal(str)
     stille = Signal()  # einmal, wenn das Mikrofon nur Nullen liefert
@@ -100,6 +121,9 @@ class Ohr(QThread):
     def run(self):
         vosk.SetLogLevel(-1)
         erkenner = vosk.KaldiRecognizer(vosk.Model(str(MODELL)), RATE)
+        # höchstens 8 s auf den Anfang warten, PAUSE Ruhe am Ende, 25 s am Stück
+        if hasattr(erkenner, "SetEndpointerDelays"):
+            erkenner.SetEndpointerDelays(8, PAUSE, 25)
         genau = Genau()
         # nebenbei laden, damit der erste Satz nicht darauf wartet
         threading.Thread(target=genau.laden, daemon=True).start()
@@ -118,6 +142,7 @@ class Ohr(QThread):
             leser.start()
             ton = bytearray()
             gelesen, lauteste = 0, 0
+            sammler = Sammler()
             while not self.isInterruptionRequested():
                 try:
                     stueck = schlange.get(timeout=0.5)
@@ -131,9 +156,15 @@ class Ohr(QThread):
                         self.stille.emit()
                 ton += stueck
                 del ton[:-SEKUNDE * 28]  # Whisper nimmt höchstens 30 Sekunden
+                fertig = laufend = ""
                 if erkenner.AcceptWaveform(stueck):
-                    if grob := json.loads(erkenner.Result()).get("text", ""):
-                        self.satz.emit(genau.text(bytes(ton), self.diktat) or grob)
+                    fertig = json.loads(erkenner.Result()).get("text", "")
+                else:
+                    laufend = json.loads(erkenner.PartialResult()).get("partial", "")
+                if grob := sammler.dazu(fertig, laufend, len(stueck)):
+                    self.satz.emit(genau.text(bytes(ton), self.diktat) or grob)
                     ton.clear()
+                elif not sammler.stuecke and not laufend:
+                    del ton[:-SEKUNDE * 2]  # Stille nicht ansammeln, den Satzanfang behalten
             aufnahme.terminate()
             leser.join(2)  # erst den Leser fertig werden lassen, dann die Leitung schließen
