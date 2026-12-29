@@ -96,6 +96,8 @@ class AIDesk(QWidget):
 
     def verarbeiten(self, satz: str):
         befehl = befehle.anrede_abtrennen(satz)
+        if self.ohr:  # zum Nachstellen: nur im Fenster, nirgends gespeichert
+            self.verlauf.appendPlainText(f"  gehört: {satz}")
         if befehl is None:
             if self.diktat:  # ohne Anrede ist es Text
                 self._tun(lambda: self.writer.schreiben(satz))

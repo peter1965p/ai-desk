@@ -8,6 +8,10 @@ class Befehle(unittest.TestCase):
         self.assertEqual(befehle.anrede_abtrennen("Moin Krebsi, mach mal Dateien auf"), "mach mal Dateien auf")
         self.assertIsNone(befehle.anrede_abtrennen("schließ das Fenster"))
 
+    def test_anrede_wie_gehoert(self):
+        for satz in ("moin krebs sie mach dateien auf", "krebse mach dateien auf", "krebs die mach dateien auf"):
+            self.assertEqual(befehle.anrede_abtrennen(satz), "mach dateien auf", satz)
+
     def test_verstehen(self):
         self.assertEqual(befehle.verstehen("mach mal bitte FM auf"), ("programm", "fm"))
         self.assertEqual(befehle.verstehen("öffne die mail"), ("programm", "visual-death-mail"))

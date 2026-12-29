@@ -7,7 +7,7 @@ from . import sperre
 
 # Gesprochener Name -> Programmeintrag (.desktop)
 PROGRAMME = {
-    "fm": "fm", "dateien": "fm", "dateimanager": "fm",
+    "fm": "fm", "efem": "fm", "dateien": "fm", "dateimanager": "fm",
     "mail": "visual-death-mail", "post": "visual-death-mail",
     "netz": "visual-death-net", "browser": "visual-death-net", "internet": "visual-death-net",
     "term": "visual-death-term", "terminal": "visual-death-term",
@@ -15,8 +15,8 @@ PROGRAMME = {
     "rechner": "org.kde.kcalc",
 }
 
-# Die Spracherkennung schreibt "Krebsi" nicht immer gleich
-ANREDE = re.compile(r"^\s*(?:(?:moin|hey|hallo|hi)[\s,]+)?(?:krebsi|krebs sie|krebse|krebs|crabsi)\b[\s,]*", re.I)
+# "Krebsi" kennt das Sprachmodell nicht: Es hört "Krebs sie", "Krebs die", "Krebse" ...
+ANREDE = re.compile(r"^\s*(?:(?:moin|morgen|hey|hallo|hi)[\s,]+)?(?:krebsi|crabsi|krebs[ey]?(?:\s+(?:sie|die|wie|ii?)\b)?)\b[\s,]*", re.I)
 
 
 def anrede_abtrennen(satz: str):
