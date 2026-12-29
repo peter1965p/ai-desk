@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QSettings
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QActionGroup, QIcon
 from PySide6.QtWidgets import (QApplication, QLineEdit, QMenu, QPlainTextEdit, QSystemTrayIcon,
                                QVBoxLayout, QWidget)
 
@@ -54,6 +54,14 @@ class AIDesk(QWidget):
         self.stimme = menu.addAction("Voice Agent")
         self.stimme.setCheckable(True)
         self.stimme.toggled.connect(self.zuhoeren)
+        mikros = menu.addMenu("Mikrofon")
+        gruppe = QActionGroup(mikros)
+        for wahl in hoeren.MIKROFONE:
+            eintrag = mikros.addAction(wahl)
+            eintrag.setCheckable(True)
+            eintrag.setChecked(wahl == self._mikro())
+            eintrag.triggered.connect(lambda _=False, w=wahl: self._mikro_waehlen(w))
+            gruppe.addAction(eintrag)
         menu.addSeparator()
         menu.addAction("Verlassen", self.verlassen)
         self.leiste.setContextMenu(menu)
@@ -90,6 +98,7 @@ class AIDesk(QWidget):
                 return
             self.ohr = hoeren.Ohr()
             self.ohr.diktat = self.diktat
+            self.ohr.wahl = self._mikro()
             self.ohr.satz.connect(self.verarbeiten)
             self.ohr.stille.connect(lambda: self.sagen(
                 "Das Mikrofon liefert nur Stille. Stecker einmal ziehen und neu einstecken.", melden=True))
@@ -100,6 +109,17 @@ class AIDesk(QWidget):
             self.ohr.wait(2000)
             self.ohr = None
             self.zustand("stumm")
+
+    def _mikro(self) -> str:
+        wahl = self.merker.value("mikrofon", "Headset")
+        return wahl if wahl in hoeren.MIKROFONE else "Headset"
+
+    def _mikro_waehlen(self, wahl: str):
+        self.merker.setValue("mikrofon", wahl)
+        self.sagen(f"Mikrofon: {wahl}.")
+        if self.ohr:  # neu aufnehmen, mit dem anderen Gerät
+            self.stimme.setChecked(False)
+            self.stimme.setChecked(True)
 
     def _pilot(self, an: bool):
         self.merker.setValue("autopilot", an)

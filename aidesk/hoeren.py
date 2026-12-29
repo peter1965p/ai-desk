@@ -34,13 +34,17 @@ SEKUNDE = RATE * 2  # Bytes
 STICHWORTE = "Krebsi Mail Dateien Writer Terminal Browser Rechner Diktat"
 
 
-def mikrofon() -> str:
-    """Die Logitech-Kamera, sonst das Standardmikrofon."""
+MIKROFONE = {"Headset": "Jabra", "Kamera": "usb-046d"}  # Menütext -> Teil des Gerätenamens
+
+
+def mikrofon(wahl: str = "Headset") -> str:
+    """Das gewählte Mikrofon, sonst das andere, sonst das Standardmikrofon."""
     liste = subprocess.run(["pactl", "list", "short", "sources"], capture_output=True, text=True).stdout
-    for zeile in liste.splitlines():
-        name = zeile.split("\t")[1]
-        if name.startswith("alsa_input.usb-046d"):
-            return name
+    namen = [z.split("\t")[1] for z in liste.splitlines()]
+    for teil in [MIKROFONE[wahl]] + list(MIKROFONE.values()):
+        for name in namen:
+            if name.startswith("alsa_input.") and teil in name:
+                return name
     return ""
 
 
@@ -91,6 +95,7 @@ class Ohr(QThread):
     def __init__(self):
         super().__init__()
         self.diktat = False
+        self.wahl = "Headset"
 
     def run(self):
         vosk.SetLogLevel(-1)
@@ -99,7 +104,7 @@ class Ohr(QThread):
         # nebenbei laden, damit der erste Satz nicht darauf wartet
         threading.Thread(target=genau.laden, daemon=True).start()
         befehl = ["pw-record", f"--rate={RATE}", "--channels=1", "--format=s16", "--raw"]
-        if ziel := mikrofon():
+        if ziel := mikrofon(self.wahl):
             befehl.append(f"--target={ziel}")
         with subprocess.Popen(befehl + ["-"], stdout=subprocess.PIPE) as aufnahme:
             # Eigener Leser, damit nichts verloren geht, während Whisper rechnet
