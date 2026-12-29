@@ -54,23 +54,27 @@ def fehlt() -> str:
 
 
 class Genau:
-    """Whisper: "base" für Befehle (schnell), "small" fürs Diktat (genauer)."""
+    """Whisper "small": "base" war schneller, hat aber zu viel verhört."""
 
     def __init__(self):
-        self.modelle = {}
+        self.modell = None
+        self.schloss = threading.Lock()
+
+    def laden(self):
+        with self.schloss:
+            if faster_whisper is not None and self.modell is None:
+                self.modell = faster_whisper.WhisperModel(
+                    "small", device="cpu", compute_type="int8", cpu_threads=4,
+                    download_root=str(MODELLE / "whisper"), local_files_only=True)
 
     def text(self, ton: bytes, diktat: bool) -> str:
         if faster_whisper is None:
             return ""
-        name = "small" if diktat else "base"
         try:
-            if name not in self.modelle:
-                self.modelle[name] = faster_whisper.WhisperModel(
-                    name, device="cpu", compute_type="int8", cpu_threads=4,
-                    download_root=str(MODELLE / "whisper"), local_files_only=True)
+            self.laden()
             werte = numpy.frombuffer(ton, dtype=numpy.int16).astype(numpy.float32) / 32768
-            stuecke, _ = self.modelle[name].transcribe(
-                werte, language="de", beam_size=1 if diktat else 5, temperature=0.0, without_timestamps=True,
+            stuecke, _ = self.modell.transcribe(
+                werte, language="de", beam_size=1 if diktat else 3, temperature=0.0, without_timestamps=True,
                 vad_filter=True, condition_on_previous_text=False,
                 # nur Wörter vorgeben: ganze Beispielsätze erfindet er sonst bei Lärm
                 hotwords=None if diktat else STICHWORTE)
@@ -92,6 +96,8 @@ class Ohr(QThread):
         vosk.SetLogLevel(-1)
         erkenner = vosk.KaldiRecognizer(vosk.Model(str(MODELL)), RATE)
         genau = Genau()
+        # nebenbei laden, damit der erste Satz nicht darauf wartet
+        threading.Thread(target=genau.laden, daemon=True).start()
         befehl = ["pw-record", f"--rate={RATE}", "--channels=1", "--format=s16", "--raw"]
         if ziel := mikrofon():
             befehl.append(f"--target={ziel}")
