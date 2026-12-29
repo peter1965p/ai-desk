@@ -1,0 +1,30 @@
+import unittest
+
+from aidesk import befehle, sperre
+
+
+class Befehle(unittest.TestCase):
+    def test_anrede(self):
+        self.assertEqual(befehle.anrede_abtrennen("Moin Krebsi, mach mal Dateien auf"), "mach mal Dateien auf")
+        self.assertIsNone(befehle.anrede_abtrennen("schließ das Fenster"))
+
+    def test_verstehen(self):
+        self.assertEqual(befehle.verstehen("mach mal bitte FM auf"), ("programm", "fm"))
+        self.assertEqual(befehle.verstehen("öffne die mail"), ("programm", "visual-death-mail"))
+        self.assertEqual(befehle.verstehen("neues dokument in writer"), ("neu", None))
+        self.assertEqual(befehle.verstehen("schreib mit"), ("diktat", None))
+        self.assertEqual(befehle.verstehen("speichern als brief an sylvi"), ("speichern", "brief an sylvi"))
+
+    def test_sperre(self):
+        for satz in ("formatier die platte", "lösch die festplatte", "lösche alles", "lies mir das passwort vor",
+                     "überweise 50 euro", "rm -rf /"):
+            self.assertTrue(sperre.verboten(satz), satz)
+        self.assertEqual(befehle.verstehen("mach mal die platte formatieren"), ("verboten", None))
+
+    def test_harmlos(self):
+        for satz in ("mach dateien auf", "neues dokument", "speichern als brief"):
+            self.assertFalse(sperre.verboten(satz), satz)
+
+
+if __name__ == "__main__":
+    unittest.main()
