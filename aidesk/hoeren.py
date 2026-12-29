@@ -1,5 +1,6 @@
 """Mikrofon -> Sätze. Läuft ganz auf dem Rechner (Vosk), nichts geht ins Netz."""
 
+import array
 import json
 import subprocess
 from pathlib import Path
@@ -40,6 +41,7 @@ def fehlt() -> str:
 
 class Ohr(QThread):
     satz = Signal(str)
+    stille = Signal()  # einmal, wenn das Mikrofon nur Nullen liefert
 
     def run(self):
         vosk.SetLogLevel(-1)
@@ -48,10 +50,17 @@ class Ohr(QThread):
         if ziel := mikrofon():
             befehl.append(f"--target={ziel}")
         with subprocess.Popen(befehl + ["-"], stdout=subprocess.PIPE) as aufnahme:
+            gelesen, lauteste = 0, 0
             while not self.isInterruptionRequested():
                 stueck = aufnahme.stdout.read(4000)
                 if not stueck:
                     break
+                if gelesen < RATE * 2 * 5:  # die ersten fünf Sekunden prüfen
+                    gelesen += len(stueck)
+                    werte = array.array("h", stueck[:len(stueck) // 2 * 2])
+                    lauteste = max(lauteste, max(map(abs, werte), default=0))
+                    if gelesen >= RATE * 2 * 5 and lauteste <= 2:
+                        self.stille.emit()
                 if erkenner.AcceptWaveform(stueck):
                     if text := json.loads(erkenner.Result()).get("text", ""):
                         self.satz.emit(text)

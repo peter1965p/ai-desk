@@ -80,6 +80,8 @@ class AIDesk(QWidget):
                 return
             self.ohr = hoeren.Ohr()
             self.ohr.satz.connect(self.verarbeiten)
+            self.ohr.stille.connect(lambda: self.sagen(
+                "Das Mikrofon liefert nur Stille. Stecker einmal ziehen und neu einstecken.", melden=True))
             self.ohr.start()
             self.zustand("hoert")
         elif self.ohr:
