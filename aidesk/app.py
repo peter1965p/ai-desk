@@ -4,7 +4,7 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtGui import QActionGroup, QIcon
 from PySide6.QtWidgets import (QApplication, QLineEdit, QMenu, QPlainTextEdit, QSystemTrayIcon,
                                QVBoxLayout, QWidget)
@@ -14,7 +14,7 @@ from .kopf import Kopf
 from .writer import Writer
 
 WACH = 15  # Sekunden ohne Anrede, nachdem Krebsi angesprochen wurde
-GESPRAECH = 30  # nach einer Antwort von claude: so lange läuft das Gespräch weiter
+GESPRAECH = 60  # nach einer Antwort von claude: so lange läuft das Gespräch weiter
 SYMBOLE = Path(__file__).resolve().parent.parent / "symbole"
 
 
@@ -35,6 +35,9 @@ class AIDesk(QWidget):
         self.wach_bis = 0.0
         self.gefragt = False  # nach Ruf oder Antwort ist der nächste Satz gemeint
         self.wartet = ""
+        self.ende = QTimer(self, singleShot=True)  # zeigt, wann wieder "Krebsi" nötig ist
+        self.ende.timeout.connect(
+            lambda: self.verlauf.appendPlainText("  (Gespräch vorbei, sag wieder: Krebsi)"))
 
         self.setWindowTitle("AI Desk")
         self.setWindowIcon(symbol("tux"))
@@ -72,6 +75,8 @@ class AIDesk(QWidget):
             lambda grund: self.zeigen() if grund == QSystemTrayIcon.Trigger else None)
         self.leiste.show()
         self.zustand("stumm")
+        if self.merker.value("voice", False, type=bool):
+            self.stimme.setChecked(True)
 
     def zustand(self, name: str):
         self.leiste.setIcon(symbol(name))
@@ -92,7 +97,9 @@ class AIDesk(QWidget):
         self.sagen("Sag zum Beispiel: Moin Krebsi, mach Dateien auf. Krebsi, neues Dokument. "
                    "Krebsi, schreib mit. Krebsi, Diktat Ende. Krebsi, speichern als Brief an Sylvi.")
 
-    def zuhoeren(self, an: bool):
+    def zuhoeren(self, an: bool, merken: bool = True):
+        if merken:
+            self.merker.setValue("voice", an)
         if an:
             if grund := hoeren.fehlt():
                 self.stimme.setChecked(False)
@@ -133,6 +140,7 @@ class AIDesk(QWidget):
         self.wach_bis = time.monotonic() + GESPRAECH
         self.gefragt = True
         self.sagen(text, melden=True)
+        self.ende.start(GESPRAECH * 1000)
         if self.wartet:  # was während der Arbeit kam, ist jetzt dran
             satz, self.wartet = self.wartet, ""
             self._auftrag(satz)
@@ -224,7 +232,7 @@ class AIDesk(QWidget):
 
     def verlassen(self):
         self.kopf.abbrechen()
-        self.zuhoeren(False)
+        self.zuhoeren(False, merken=False)
         QApplication.quit()
 
 

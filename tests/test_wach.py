@@ -1,5 +1,6 @@
 import os
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -33,8 +34,9 @@ class Wach(unittest.TestCase):
     def test_folgebefehl_ohne_anrede(self):
         venv = WURZEL / "venv" / "bin" / "python"
         python = str(venv) if venv.exists() else "python3"
-        e = subprocess.run([python, "-c", PROBE], cwd=WURZEL, capture_output=True, text=True,
-                           env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+        with tempfile.TemporaryDirectory() as leer:  # nie die echten Einstellungen (Mikro an!)
+            e = subprocess.run([python, "-c", PROBE], cwd=WURZEL, capture_output=True, text=True,
+                               env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "XDG_CONFIG_HOME": leer})
         self.assertEqual(e.stdout.strip(), "['visual-death-mail'] ['Bring mal bitte nett nach vorne', 'und such mir da Jobs']", e.stderr)
 
 
