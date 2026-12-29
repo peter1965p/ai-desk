@@ -14,6 +14,7 @@ from .kopf import Kopf
 from .writer import Writer
 
 WACH = 15  # Sekunden ohne Anrede, nachdem Krebsi angesprochen wurde
+GESPRAECH = 30  # nach einer Antwort von claude: so lange läuft das Gespräch weiter
 SYMBOLE = Path(__file__).resolve().parent.parent / "symbole"
 
 
@@ -32,7 +33,8 @@ class AIDesk(QWidget):
         self.ohr = None
         self.diktat = False
         self.wach_bis = 0.0
-        self.gefragt = False  # nach bloßem Ruf ist der nächste Satz der Auftrag
+        self.gefragt = False  # nach Ruf oder Antwort ist der nächste Satz gemeint
+        self.wartet = ""
 
         self.setWindowTitle("AI Desk")
         self.setWindowIcon(symbol("tux"))
@@ -128,8 +130,12 @@ class AIDesk(QWidget):
 
     def _kopf_fertig(self, text: str):
         self.zustand("hoert" if self.ohr else "stumm")
-        self.wach_bis = time.monotonic() + WACH
+        self.wach_bis = time.monotonic() + GESPRAECH
+        self.gefragt = True
         self.sagen(text, melden=True)
+        if self.wartet:  # was während der Arbeit kam, ist jetzt dran
+            satz, self.wartet = self.wartet, ""
+            self._auftrag(satz)
 
     def _diktieren(self, an: bool):
         self.diktat = an
@@ -152,7 +158,9 @@ class AIDesk(QWidget):
                 return
             # Kurz nach dem Ruf zählt auch ein Satz ohne Anrede, aber nur ein klarer Befehl
             wach = time.monotonic() <= self.wach_bis
-            if not wach or (not self.gefragt and befehle.verstehen(satz)[0] == "unbekannt"):
+            # im Gespräch zählt jeder richtige Satz, ein kurzes "cool, danke" nicht
+            gemeint = self.gefragt and len(satz.split()) >= 3
+            if not wach or (not gemeint and befehle.verstehen(satz)[0] == "unbekannt"):
                 return  # sonst war nicht Krebsi gemeint
             befehl = satz
         self.wach_bis = time.monotonic() + WACH
@@ -201,12 +209,18 @@ class AIDesk(QWidget):
             self._diktieren(False)
             self.sagen("Diktat beendet.")
         elif name == "abbrechen":
+            self.wartet = ""
             self.kopf.abbrechen()
-        elif self.kopf.beschaeftigt():
-            self.sagen("Moment, ich bin noch dran. Zum Abbrechen: Krebsi, stopp.")
+        else:
+            self._auftrag(wert)
+
+    def _auftrag(self, satz: str):
+        if self.kopf.beschaeftigt():
+            self.wartet = satz
+            self.sagen("Mach ich danach. Zum Abbrechen: Krebsi, stopp.")
         else:
             self.sagen("Bin dran." if self.pilot.isChecked() else "Ich schaue nach. Zum Handeln brauche ich den Auto Pilot.")
-            self.kopf.fragen(wert, self.pilot.isChecked())
+            self.kopf.fragen(satz, self.pilot.isChecked())
 
     def verlassen(self):
         self.kopf.abbrechen()

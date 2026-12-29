@@ -27,10 +27,16 @@ GEHEIM = [r"\.ssh\b", r"\.aws\b", r"\.gnupg\b", r"\.env\b", r"credentials", r"id
           r"kwalletd", r"keyrings?\b", r"Login Data"]
 
 # Lesen ja, ändern nie: die eigene Sperre und was beim Start läuft
-FEST = [r"Dev/ai-desk", r"\.claude\b", r"\.config/(autostart|systemd)", r"\.(bashrc|profile|zshrc)\b", r"config\.fish"]
+FEST = [r"Dev/ai-desk", r"\.claude\b", r"\.config/(autostart|systemd|ai-desk)", r"\.(bashrc|profile|zshrc)\b", r"config\.fish"]
+
+
+# Browser-Werkzeuge, die Skripte ausführen oder Dateien hochladen
+BROWSER_NIE = ("javascript_tool", "file_upload", "upload_image")
 
 
 def verboten(werkzeug: str, eingabe: dict) -> bool:
+    if werkzeug.endswith(BROWSER_NIE):
+        return True
     if werkzeug == "Bash":
         befehl = eingabe.get("command", "")
         return any(re.search(m, befehl) for m in BEFEHLE + GEHEIM + FEST)

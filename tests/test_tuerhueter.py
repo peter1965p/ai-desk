@@ -19,6 +19,10 @@ class Tuerhueter(unittest.TestCase):
         self.assertEqual(hook("Read", file_path="/home/x/.env"), 2)
         self.assertEqual(hook("Edit", file_path="/home/x/Dev/ai-desk/aidesk/tuerhueter.py"), 2)
 
+    def test_browser_skripte_abgelehnt(self):
+        self.assertEqual(hook("mcp__claude-in-chrome__javascript_tool", text="1"), 2)
+        self.assertEqual(hook("mcp__claude-in-chrome__computer", action="screenshot"), 0)
+
     def test_erlaubt(self):
         for befehl in ("qdbus6 org.kde.KWin /Scripting", "ls ~/Dokumente", "gtk-launch fm"):
             self.assertEqual(hook("Bash", command=befehl), 0, befehl)

@@ -22,6 +22,9 @@ f.kopf.fragen = lambda s, pilot: auftraege.append(s)
 f.verarbeiten("Moin Krebsi")
 f.verarbeiten("Bring mal bitte nett nach vorne")
 f.verarbeiten("und noch ein Satz Gerede")
+f._kopf_fertig("Erledigt.")
+f.verarbeiten("cool, danke")
+f.verarbeiten("und such mir da Jobs")
 print(gestartet, auftraege)
 """
 
@@ -32,7 +35,7 @@ class Wach(unittest.TestCase):
         python = str(venv) if venv.exists() else "python3"
         e = subprocess.run([python, "-c", PROBE], cwd=WURZEL, capture_output=True, text=True,
                            env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
-        self.assertEqual(e.stdout.strip(), "['visual-death-mail'] ['Bring mal bitte nett nach vorne']", e.stderr)
+        self.assertEqual(e.stdout.strip(), "['visual-death-mail'] ['Bring mal bitte nett nach vorne', 'und such mir da Jobs']", e.stderr)
 
 
 if __name__ == "__main__":

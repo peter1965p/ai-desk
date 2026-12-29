@@ -32,7 +32,7 @@ MODELL = MODELLE / "vosk-de"
 RATE = 16000
 SEKUNDE = RATE * 2  # Bytes
 PAUSE = 1.2  # Sekunden Ruhe nach Vosk, bis ein Satz als fertig gilt (Denkpausen)
-STICHWORTE = "Krebsi VD-Net Netz nach vorne Mail Dateien Writer Terminal Browser Rechner Diktat"
+STICHWORTE = "Krebsi Indeed LinkedIn Instaffo VD-Net Netz nach vorne Mail Dateien Writer Terminal Browser Rechner Diktat"
 
 
 MIKROFONE = {"Headset": "Jabra", "Kamera": "usb-046d"}  # Menütext -> Teil des Gerätenamens
