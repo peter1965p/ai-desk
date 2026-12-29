@@ -1,0 +1,34 @@
+import os
+import subprocess
+import unittest
+from pathlib import Path
+
+WURZEL = Path(__file__).resolve().parent.parent
+PROBE = """
+from PySide6.QtWidgets import QApplication
+a = QApplication([])
+from aidesk import app, befehle
+gestartet = []
+befehle.starten = gestartet.append
+f = app.AIDesk()
+f.verarbeiten("Mach mal bitte Mail auf")
+f.verarbeiten("Moin Krebsi")
+f.verarbeiten("Mach mal bitte Mail auf")
+f.verarbeiten("ja ist ja cool")
+f.wach_bis = 0
+f.verarbeiten("Mach mal bitte Dateien auf")
+print(gestartet)
+"""
+
+
+class Wach(unittest.TestCase):
+    def test_folgebefehl_ohne_anrede(self):
+        venv = WURZEL / "venv" / "bin" / "python"
+        python = str(venv) if venv.exists() else "python3"
+        e = subprocess.run([python, "-c", PROBE], cwd=WURZEL, capture_output=True, text=True,
+                           env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+        self.assertEqual(e.stdout.strip(), "['visual-death-mail']", e.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

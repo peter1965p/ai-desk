@@ -31,6 +31,7 @@ MODELLE = Path(__file__).resolve().parent.parent / "modelle"
 MODELL = MODELLE / "vosk-de"
 RATE = 16000
 SEKUNDE = RATE * 2  # Bytes
+STICHWORTE = "Krebsi Mail Dateien Writer Terminal Browser Rechner Diktat"
 
 
 def mikrofon() -> str:
@@ -69,10 +70,10 @@ class Genau:
                     download_root=str(MODELLE / "whisper"), local_files_only=True)
             werte = numpy.frombuffer(ton, dtype=numpy.int16).astype(numpy.float32) / 32768
             stuecke, _ = self.modelle[name].transcribe(
-                werte, language="de", beam_size=1, temperature=0.0, without_timestamps=True,
+                werte, language="de", beam_size=1 if diktat else 5, temperature=0.0, without_timestamps=True,
                 vad_filter=True, condition_on_previous_text=False,
-                # nur das eine Wort vorgeben: ganze Beispielsätze erfindet er sonst bei Lärm
-                hotwords=None if diktat else "Krebsi")
+                # nur Wörter vorgeben: ganze Beispielsätze erfindet er sonst bei Lärm
+                hotwords=None if diktat else STICHWORTE)
             return " ".join(s.text.strip() for s in stuecke if s.no_speech_prob < 0.6).strip()
         except Exception as fehler:  # dann eben der Text von Vosk
             print(f"Whisper: {fehler}")

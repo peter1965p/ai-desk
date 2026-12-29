@@ -1,6 +1,7 @@
 """AI Desk: Symbol in der Leiste, Menü und ein Fenster, in dem man mitliest."""
 
 import sys
+import time
 from pathlib import Path
 
 from PySide6.QtGui import QIcon
@@ -10,6 +11,7 @@ from PySide6.QtWidgets import (QApplication, QLineEdit, QMenu, QPlainTextEdit, Q
 from . import befehle, hoeren, sperre
 from .writer import Writer
 
+WACH = 15  # Sekunden ohne Anrede, nachdem Krebsi angesprochen wurde
 SYMBOLE = Path(__file__).resolve().parent.parent / "symbole"
 
 
@@ -23,6 +25,7 @@ class AIDesk(QWidget):
         self.writer = Writer()
         self.ohr = None
         self.diktat = False
+        self.wach_bis = 0.0
 
         self.setWindowTitle("AI Desk")
         self.setWindowIcon(symbol("tux"))
@@ -109,7 +112,12 @@ class AIDesk(QWidget):
         if befehl is None:
             if self.diktat:  # ohne Anrede ist es Text
                 self._tun(lambda: self.writer.schreiben(satz))
-            return  # sonst war nicht Krebsi gemeint
+                return
+            # Kurz nach dem Ruf zählt auch ein Satz ohne Anrede, aber nur ein klarer Befehl
+            if time.monotonic() > self.wach_bis or befehle.verstehen(satz)[0] == "unbekannt":
+                return  # sonst war nicht Krebsi gemeint
+            befehl = satz
+        self.wach_bis = time.monotonic() + WACH
         self.verlauf.appendPlainText(f"Du: {satz}")
         self._tun(lambda: self.ausfuehren(*befehle.verstehen(befehl)))
 
