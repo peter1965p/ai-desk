@@ -28,7 +28,8 @@ Versuche dann keinen anderen Weg."""
 NUR_SEHEN = ["Read", "Glob", "Grep"] + [f"Bash({b}:*)" for b in ("df", "du", "ls", "free", "uptime", "date")]
 OHNE_PILOT = """
 Der Auto Pilot ist AUS: Du darfst nur nachsehen. Wird etwas abgelehnt, sag, dass dafür \
-der Auto Pilot im Menü an sein muss."""
+der Auto Pilot im Menü an sein muss. Nimm nur einzelne, einfache Befehle (etwa df -h ~/Dev, \
+ls, du, free) ohne Schleifen, Umleitungen und Verkettungen, sonst werden sie abgelehnt."""
 
 
 def einstellungen(pilot: bool) -> str:
