@@ -32,6 +32,7 @@ class AIDesk(QWidget):
         self.ohr = None
         self.diktat = False
         self.wach_bis = 0.0
+        self.gefragt = False  # nach bloßem Ruf ist der nächste Satz der Auftrag
 
         self.setWindowTitle("AI Desk")
         self.setWindowIcon(symbol("tux"))
@@ -150,10 +151,12 @@ class AIDesk(QWidget):
                 self._tun(lambda: self.writer.schreiben(satz))
                 return
             # Kurz nach dem Ruf zählt auch ein Satz ohne Anrede, aber nur ein klarer Befehl
-            if time.monotonic() > self.wach_bis or befehle.verstehen(satz)[0] == "unbekannt":
+            wach = time.monotonic() <= self.wach_bis
+            if not wach or (not self.gefragt and befehle.verstehen(satz)[0] == "unbekannt"):
                 return  # sonst war nicht Krebsi gemeint
             befehl = satz
         self.wach_bis = time.monotonic() + WACH
+        self.gefragt = False
         self.verlauf.appendPlainText(f"Du: {satz}")
         self._tun(lambda: self.ausfuehren(*befehle.verstehen(befehl)))
 
@@ -175,6 +178,7 @@ class AIDesk(QWidget):
         if name == "verboten":
             self.sagen(sperre.ANTWORT, melden=True)
         elif name == "ruf":
+            self.gefragt = True
             self.sagen("Moin! Was soll ich tun?")
         elif name == "programm":
             befehle.starten(wert)

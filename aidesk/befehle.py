@@ -48,7 +48,7 @@ def verstehen(befehl: str):
     if m := re.fullmatch(r"(?:(?:öffne|starte|mach|zeig)\w* )?(?:(?:die|den|das|meine[n]?) )?(\w+)(?: (?:auf|an))?", b):
         if m[1] in PROGRAMME:
             return ("programm", PROGRAMME[m[1]])
-    return ("unbekannt", b)
+    return ("unbekannt", befehl.strip())
 
 
 def starten(eintrag: str) -> None:

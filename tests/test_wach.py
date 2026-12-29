@@ -17,7 +17,12 @@ f.verarbeiten("Mach mal bitte Mail auf")
 f.verarbeiten("ja ist ja cool")
 f.wach_bis = 0
 f.verarbeiten("Mach mal bitte Dateien auf")
-print(gestartet)
+auftraege = []
+f.kopf.fragen = lambda s, pilot: auftraege.append(s)
+f.verarbeiten("Moin Krebsi")
+f.verarbeiten("Bring mal bitte nett nach vorne")
+f.verarbeiten("und noch ein Satz Gerede")
+print(gestartet, auftraege)
 """
 
 
@@ -27,7 +32,7 @@ class Wach(unittest.TestCase):
         python = str(venv) if venv.exists() else "python3"
         e = subprocess.run([python, "-c", PROBE], cwd=WURZEL, capture_output=True, text=True,
                            env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
-        self.assertEqual(e.stdout.strip(), "['visual-death-mail']", e.stderr)
+        self.assertEqual(e.stdout.strip(), "['visual-death-mail'] ['Bring mal bitte nett nach vorne']", e.stderr)
 
 
 if __name__ == "__main__":

@@ -31,7 +31,7 @@ MODELLE = Path(__file__).resolve().parent.parent / "modelle"
 MODELL = MODELLE / "vosk-de"
 RATE = 16000
 SEKUNDE = RATE * 2  # Bytes
-STICHWORTE = "Krebsi Mail Dateien Writer Terminal Browser Rechner Diktat"
+STICHWORTE = "Krebsi VD-Net Netz nach vorne Mail Dateien Writer Terminal Browser Rechner Diktat"
 
 
 MIKROFONE = {"Headset": "Jabra", "Kamera": "usb-046d"}  # Menütext -> Teil des Gerätenamens
