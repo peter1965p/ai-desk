@@ -6,6 +6,15 @@ from pathlib import Path
 
 from PySide6.QtCore import QThread, Signal
 
+# vosk muss vor "uno" (writer.py) geladen sein: uno verbiegt import, danach
+# scheitert vosk an einer Abhängigkeit von tqdm.
+try:
+    import vosk
+    VOSK_FEHLER = ""
+except ImportError as fehler:
+    vosk = None
+    VOSK_FEHLER = str(fehler)
+
 MODELL = Path(__file__).resolve().parent.parent / "modelle" / "vosk-de"
 RATE = 16000
 
@@ -22,10 +31,8 @@ def mikrofon() -> str:
 
 def fehlt() -> str:
     """Leer, wenn zugehört werden kann, sonst der Grund."""
-    try:
-        import vosk  # noqa: F401
-    except ImportError:
-        return "Die Spracherkennung (vosk) ist noch nicht installiert."
+    if vosk is None:
+        return f"Die Spracherkennung (vosk) lässt sich nicht laden: {VOSK_FEHLER}"
     if not MODELL.is_dir():
         return "Das deutsche Sprachmodell fehlt noch."
     return ""
@@ -35,7 +42,6 @@ class Ohr(QThread):
     satz = Signal(str)
 
     def run(self):
-        import vosk
         vosk.SetLogLevel(-1)
         erkenner = vosk.KaldiRecognizer(vosk.Model(str(MODELL)), RATE)
         befehl = ["pw-record", f"--rate={RATE}", "--channels=1", "--format=s16", "--raw"]
