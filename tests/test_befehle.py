@@ -16,6 +16,10 @@ class Befehle(unittest.TestCase):
         rest = befehle.anrede_abtrennen("Moin, Krebsi, mach mal bitte Dateien auf.")
         self.assertEqual(befehle.verstehen(rest), ("programm", "fm"))
 
+    def test_fuellwort_vor_der_anrede(self):
+        self.assertEqual(befehle.anrede_abtrennen("So, hi Krebsi, hörst du mich."), "hörst du mich.")
+        self.assertEqual(befehle.anrede_abtrennen("Also okay Krebsi mach Dateien auf"), "mach Dateien auf")
+
     def test_verstehen(self):
         self.assertEqual(befehle.verstehen("mach mal bitte FM auf"), ("programm", "fm"))
         self.assertEqual(befehle.verstehen("öffne die mail"), ("programm", "visual-death-mail"))

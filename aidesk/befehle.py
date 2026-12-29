@@ -16,7 +16,7 @@ PROGRAMME = {
 }
 
 # "Krebsi" kennt das Sprachmodell nicht: Es hört "Krebs sie", "Krebs die", "Krebse" ...
-ANREDE = re.compile(r"^\s*(?:(?:moin|morgen|hey|hallo|hi)[\s,]+)?(?:krebsi|crabsi|krebs[ey]?(?:\s+(?:sie|die|wie|ii?)\b)?)\b[\s,]*", re.I)
+ANREDE = re.compile(r"^\s*(?:(?:so|also|ja|okay|ok|ähm|äh|na|und|moin|morgen|hey|hallo|hi)\b[\s,.!]+){0,3}(?:krebsi|crabsi|krebs[ey]?(?:\s+(?:sie|die|wie|ii?)\b)?)\b[\s,]*", re.I)
 
 
 def anrede_abtrennen(satz: str):
