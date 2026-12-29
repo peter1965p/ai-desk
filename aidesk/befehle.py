@@ -36,14 +36,18 @@ def verstehen(befehl: str):
         return ("speichern", m[1])
     if re.search(r"neue[sn]? (dokument|brief)", b):
         return ("neu", None)
-    if re.search(r"(schreib\w* (mit|was ich)|diktat|diktier)", b) and not re.search(r"(ende|aus|stop)", b):
+    if re.search(r"diktat.*\b(ende|aus|stopp?)\b", b):
+        return ("diktat_ende", None)
+    if re.fullmatch(r"(?:stopp?|abbrechen|brich ab|halt)", b):
+        return ("abbrechen", None)
+    if re.search(r"^(schreib\w* (mit|was ich)|diktat|diktier)", b):
         return ("diktat", None)
-    if re.search(r"\b(stumm|hör auf|ruhe)\b", b):
+    if re.search(r"^(?:sei )?(stumm|hör auf|ruhe)$", b):
         return ("stumm", None)
-    if re.search(r"\b(öffne|öffnen|mach\w*|start\w*|zeig\w*)\b", b) or b in PROGRAMME:
-        for wort in b.split():
-            if wort in PROGRAMME:
-                return ("programm", PROGRAMME[wort])
+    # Nur der schlichte Fall wird sofort erledigt, alles Weitere macht claude
+    if m := re.fullmatch(r"(?:(?:öffne|starte|mach|zeig)\w* )?(?:(?:die|den|das|meine[n]?) )?(\w+)(?: (?:auf|an))?", b):
+        if m[1] in PROGRAMME:
+            return ("programm", PROGRAMME[m[1]])
     return ("unbekannt", b)
 
 

@@ -4,11 +4,13 @@ import sys
 import time
 from pathlib import Path
 
+from PySide6.QtCore import QSettings
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QApplication, QLineEdit, QMenu, QPlainTextEdit, QSystemTrayIcon,
                                QVBoxLayout, QWidget)
 
 from . import befehle, hoeren, sperre
+from .kopf import Kopf
 from .writer import Writer
 
 WACH = 15  # Sekunden ohne Anrede, nachdem Krebsi angesprochen wurde
@@ -23,6 +25,10 @@ class AIDesk(QWidget):
     def __init__(self):
         super().__init__()
         self.writer = Writer()
+        self.merker = QSettings("VisualDeath", "ai-desk")
+        self.kopf = Kopf()
+        self.kopf.schritt.connect(lambda t: self.verlauf.appendPlainText(f"  … {t}"))
+        self.kopf.fertig.connect(self._kopf_fertig)
         self.ohr = None
         self.diktat = False
         self.wach_bis = 0.0
@@ -42,7 +48,8 @@ class AIDesk(QWidget):
         menu.addAction("Öffnen", self.zeigen)
         self.pilot = menu.addAction("Auto Pilot")
         self.pilot.setCheckable(True)
-        self.pilot.toggled.connect(lambda an: self.sagen("Auto Pilot kommt in der nächsten Stufe."))
+        self.pilot.setChecked(self.merker.value("autopilot", False, type=bool))
+        self.pilot.toggled.connect(self._pilot)
         menu.addAction("Desk Hilfe", self.hilfe)
         self.stimme = menu.addAction("Voice Agent")
         self.stimme.setCheckable(True)
@@ -94,6 +101,15 @@ class AIDesk(QWidget):
             self.ohr = None
             self.zustand("stumm")
 
+    def _pilot(self, an: bool):
+        self.merker.setValue("autopilot", an)
+        self.sagen("Auto Pilot ist an: Ich darf handeln." if an else "Auto Pilot ist aus: Ich schaue nur nach.")
+
+    def _kopf_fertig(self, text: str):
+        self.zustand("hoert" if self.ohr else "stumm")
+        self.wach_bis = time.monotonic() + WACH
+        self.sagen(text, melden=True)
+
     def _diktieren(self, an: bool):
         self.diktat = an
         if self.ohr:
@@ -130,7 +146,10 @@ class AIDesk(QWidget):
         except Exception as fehler:
             self.sagen(f"Das ging schief: {fehler}", melden=True)
         finally:
-            self.zustand("hoert" if self.ohr and vorher == "hoert" else "stumm")
+            if self.kopf.beschaeftigt():
+                self.zustand("arbeitet")
+            else:
+                self.zustand("hoert" if self.ohr and vorher == "hoert" else "stumm")
 
     def ausfuehren(self, name: str, wert):
         if name == "verboten":
@@ -154,13 +173,19 @@ class AIDesk(QWidget):
             self.stimme.setChecked(False)
             self._diktieren(False)
             self.sagen("Ich bin stumm.")
-        elif "diktat" in (wert or "") or "schreib" in (wert or ""):
+        elif name == "diktat_ende":
             self._diktieren(False)
             self.sagen("Diktat beendet.")
+        elif name == "abbrechen":
+            self.kopf.abbrechen()
+        elif self.kopf.beschaeftigt():
+            self.sagen("Moment, ich bin noch dran. Zum Abbrechen: Krebsi, stopp.")
         else:
-            self.sagen("Das kann ich noch nicht.")
+            self.sagen("Bin dran." if self.pilot.isChecked() else "Ich schaue nach. Zum Handeln brauche ich den Auto Pilot.")
+            self.kopf.fragen(wert, self.pilot.isChecked())
 
     def verlassen(self):
+        self.kopf.abbrechen()
         self.zuhoeren(False)
         QApplication.quit()
 
