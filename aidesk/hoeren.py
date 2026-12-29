@@ -1,23 +1,36 @@
-"""Mikrofon -> Sätze. Läuft ganz auf dem Rechner (Vosk), nichts geht ins Netz."""
+"""Mikrofon -> Sätze. Läuft ganz auf dem Rechner, nichts geht ins Netz.
+
+Vosk merkt, wann jemand einen Satz beendet hat, Whisper schreibt ihn dann
+genau auf. Ohne Whisper bleibt es beim (gröberen) Text von Vosk.
+"""
 
 import array
 import json
+import queue
 import subprocess
+import threading
 from pathlib import Path
 
 from PySide6.QtCore import QThread, Signal
 
-# vosk muss vor "uno" (writer.py) geladen sein: uno verbiegt import, danach
-# scheitert vosk an einer Abhängigkeit von tqdm.
+# vosk und faster_whisper müssen vor "uno" (writer.py) geladen sein: uno
+# verbiegt import, danach scheitern ihre Abhängigkeiten.
 try:
     import vosk
     VOSK_FEHLER = ""
 except ImportError as fehler:
     vosk = None
     VOSK_FEHLER = str(fehler)
+try:
+    import faster_whisper
+    import numpy
+except ImportError:
+    faster_whisper = None
 
-MODELL = Path(__file__).resolve().parent.parent / "modelle" / "vosk-de"
+MODELLE = Path(__file__).resolve().parent.parent / "modelle"
+MODELL = MODELLE / "vosk-de"
 RATE = 16000
+SEKUNDE = RATE * 2  # Bytes
 
 
 def mikrofon() -> str:
@@ -39,29 +52,76 @@ def fehlt() -> str:
     return ""
 
 
+class Genau:
+    """Whisper: "base" für Befehle (schnell), "small" fürs Diktat (genauer)."""
+
+    def __init__(self):
+        self.modelle = {}
+
+    def text(self, ton: bytes, diktat: bool) -> str:
+        if faster_whisper is None:
+            return ""
+        name = "small" if diktat else "base"
+        try:
+            if name not in self.modelle:
+                self.modelle[name] = faster_whisper.WhisperModel(
+                    name, device="cpu", compute_type="int8", cpu_threads=4,
+                    download_root=str(MODELLE / "whisper"), local_files_only=True)
+            werte = numpy.frombuffer(ton, dtype=numpy.int16).astype(numpy.float32) / 32768
+            stuecke, _ = self.modelle[name].transcribe(
+                werte, language="de", beam_size=1, temperature=0.0, without_timestamps=True,
+                vad_filter=True, condition_on_previous_text=False,
+                # nur das eine Wort vorgeben: ganze Beispielsätze erfindet er sonst bei Lärm
+                hotwords=None if diktat else "Krebsi")
+            return " ".join(s.text.strip() for s in stuecke if s.no_speech_prob < 0.6).strip()
+        except Exception as fehler:  # dann eben der Text von Vosk
+            print(f"Whisper: {fehler}")
+            return ""
+
+
 class Ohr(QThread):
     satz = Signal(str)
     stille = Signal()  # einmal, wenn das Mikrofon nur Nullen liefert
 
+    def __init__(self):
+        super().__init__()
+        self.diktat = False
+
     def run(self):
         vosk.SetLogLevel(-1)
         erkenner = vosk.KaldiRecognizer(vosk.Model(str(MODELL)), RATE)
+        genau = Genau()
         befehl = ["pw-record", f"--rate={RATE}", "--channels=1", "--format=s16", "--raw"]
         if ziel := mikrofon():
             befehl.append(f"--target={ziel}")
         with subprocess.Popen(befehl + ["-"], stdout=subprocess.PIPE) as aufnahme:
+            # Eigener Leser, damit nichts verloren geht, während Whisper rechnet
+            schlange = queue.Queue()
+
+            def lesen():
+                while stueck := aufnahme.stdout.read(4000):
+                    schlange.put(stueck)
+
+            leser = threading.Thread(target=lesen, daemon=True)
+            leser.start()
+            ton = bytearray()
             gelesen, lauteste = 0, 0
             while not self.isInterruptionRequested():
-                stueck = aufnahme.stdout.read(4000)
-                if not stueck:
-                    break
-                if gelesen < RATE * 2 * 5:  # die ersten fünf Sekunden prüfen
+                try:
+                    stueck = schlange.get(timeout=0.5)
+                except queue.Empty:
+                    continue
+                if gelesen < SEKUNDE * 5:  # die ersten fünf Sekunden prüfen
                     gelesen += len(stueck)
                     werte = array.array("h", stueck[:len(stueck) // 2 * 2])
                     lauteste = max(lauteste, max(map(abs, werte), default=0))
-                    if gelesen >= RATE * 2 * 5 and lauteste <= 2:
+                    if gelesen >= SEKUNDE * 5 and lauteste <= 2:
                         self.stille.emit()
+                ton += stueck
+                del ton[:-SEKUNDE * 28]  # Whisper nimmt höchstens 30 Sekunden
                 if erkenner.AcceptWaveform(stueck):
-                    if text := json.loads(erkenner.Result()).get("text", ""):
-                        self.satz.emit(text)
+                    if grob := json.loads(erkenner.Result()).get("text", ""):
+                        self.satz.emit(genau.text(bytes(ton), self.diktat) or grob)
+                    ton.clear()
             aufnahme.terminate()
+            leser.join(2)  # erst den Leser fertig werden lassen, dann die Leitung schließen

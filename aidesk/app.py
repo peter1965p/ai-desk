@@ -79,6 +79,7 @@ class AIDesk(QWidget):
                 self.sagen(grund)
                 return
             self.ohr = hoeren.Ohr()
+            self.ohr.diktat = self.diktat
             self.ohr.satz.connect(self.verarbeiten)
             self.ohr.stille.connect(lambda: self.sagen(
                 "Das Mikrofon liefert nur Stille. Stecker einmal ziehen und neu einstecken.", melden=True))
@@ -89,6 +90,11 @@ class AIDesk(QWidget):
             self.ohr.wait(2000)
             self.ohr = None
             self.zustand("stumm")
+
+    def _diktieren(self, an: bool):
+        self.diktat = an
+        if self.ohr:
+            self.ohr.diktat = an  # beim Diktat das genauere Modell
 
     def _getippt(self):
         satz = self.eingabe.text().strip()
@@ -132,16 +138,16 @@ class AIDesk(QWidget):
         elif name == "diktat":
             if self.writer.dok is None:
                 self.writer.neu()
-            self.diktat = True
+            self._diktieren(True)
             self.sagen("Ich schreibe mit. Zum Aufhören: Krebsi, Diktat Ende.")
         elif name == "speichern":
             self.sagen(f"Gespeichert: {self.writer.speichern(wert)}")
         elif name == "stumm":
             self.stimme.setChecked(False)
-            self.diktat = False
+            self._diktieren(False)
             self.sagen("Ich bin stumm.")
         elif "diktat" in (wert or "") or "schreib" in (wert or ""):
-            self.diktat = False
+            self._diktieren(False)
             self.sagen("Diktat beendet.")
         else:
             self.sagen("Das kann ich noch nicht.")

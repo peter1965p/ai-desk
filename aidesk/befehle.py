@@ -26,7 +26,7 @@ def anrede_abtrennen(satz: str):
 
 
 def verstehen(befehl: str):
-    b = re.sub(r"[.,!?]", "", befehl.lower()).strip()
+    b = re.sub(r"[.,!?]", "", befehl.lower()).strip(" -")
     b = re.sub(r"\b(mal|bitte|doch|eben|mir)\b\s*", "", b).strip()
     if not b:
         return ("ruf", None)

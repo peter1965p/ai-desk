@@ -44,7 +44,7 @@ class Writer:
 
     def schreiben(self, satz: str):
         text, stelle = self._ende()
-        if satz.lower() == "neuer absatz":
+        if satz.lower().strip(" .!,") == "neuer absatz":
             text.insertControlCharacter(stelle, 0, False)  # 0 = Absatzumbruch
         elif satz:
             vorher = text.getString()
